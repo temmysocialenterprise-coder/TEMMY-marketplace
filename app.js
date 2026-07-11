@@ -1,189 +1,537 @@
-const API_BASE = 'https://api.open-meteo.com/v1/forecast';
-const GEOCODING_API = 'https://geocoding-api.open-meteo.com/v1/search';
+// ===== MARKETPLACE DATA =====
+const products = [
+    // VPN Services
+    {
+        id: 1,
+        name: "NordVPN Premium",
+        category: "vpn",
+        price: 3.99,
+        image: "🛡️",
+        description: "1 Year subscription - Military-grade encryption",
+        stock: 50,
+        rating: "4.9/5 (250 reviews)"
+    },
+    {
+        id: 2,
+        name: "ExpressVPN Account",
+        category: "vpn",
+        price: 2.99,
+        image: "🔒",
+        description: "6 Month access - Ultra-fast servers globally",
+        stock: 35,
+        rating: "4.8/5 (180 reviews)"
+    },
+    {
+        id: 3,
+        name: "Surfshark VPN",
+        category: "vpn",
+        price: 2.49,
+        image: "🌊",
+        description: "3 Month subscription - Unlimited simultaneous connections",
+        stock: 60,
+        rating: "4.7/5 (200 reviews)"
+    },
+    
+    // Phone Numbers
+    {
+        id: 4,
+        name: "Google Voice Number",
+        category: "phone",
+        price: 4.99,
+        image: "📱",
+        description: "US-based number - Unlimited calls & texts",
+        stock: 25,
+        rating: "4.9/5 (320 reviews)"
+    },
+    {
+        id: 5,
+        name: "TextPlus Account",
+        category: "phone",
+        price: 1.99,
+        image: "💬",
+        description: "Premium texting service - No ads",
+        stock: 40,
+        rating: "4.6/5 (150 reviews)"
+    },
+    {
+        id: 6,
+        name: "Canada Phone Number",
+        category: "phone",
+        price: 3.49,
+        image: "🇨🇦",
+        description: "Canadian number - Perfect for business",
+        stock: 15,
+        rating: "4.8/5 (95 reviews)"
+    },
+    
+    // Gaming Services
+    {
+        id: 7,
+        name: "Game Pass Ultimate",
+        category: "gaming",
+        price: 5.99,
+        image: "🎮",
+        description: "3 Month access - 500+ games included",
+        stock: 30,
+        rating: "4.9/5 (400 reviews)"
+    },
+    {
+        id: 8,
+        name: "PlayStation Plus",
+        category: "gaming",
+        price: 4.49,
+        image: "🎯",
+        description: "12 Month membership - Online gaming & exclusive deals",
+        stock: 45,
+        rating: "4.8/5 (300 reviews)"
+    },
+    {
+        id: 9,
+        name: "Nintendo Switch Online",
+        category: "gaming",
+        price: 2.99,
+        image: "🕹️",
+        description: "1 Year subscription - Online play & NES/SNES games",
+        stock: 50,
+        rating: "4.7/5 (220 reviews)"
+    },
+    
+    // Streaming Services
+    {
+        id: 10,
+        name: "Netflix Premium",
+        category: "streaming",
+        price: 4.99,
+        image: "🎬",
+        description: "4K + 4 simultaneous screens",
+        stock: 60,
+        rating: "4.9/5 (500 reviews)"
+    },
+    {
+        id: 11,
+        name: "Spotify Premium",
+        category: "streaming",
+        price: 3.99,
+        image: "🎵",
+        description: "6 Month - Ad-free music & podcasts",
+        stock: 55,
+        rating: "4.9/5 (450 reviews)"
+    },
+    {
+        id: 12,
+        name: "Disney+ Bundle",
+        category: "streaming",
+        price: 5.49,
+        image: "✨",
+        description: "Disney+, Hulu & ESPN+ - 1 Year",
+        stock: 40,
+        rating: "4.8/5 (280 reviews)"
+    }
+];
 
+// ===== DOM ELEMENTS =====
+const cartBtn = document.getElementById('cartBtn');
+const cartSidebar = document.getElementById('cartSidebar');
+const closeCart = document.getElementById('closeCart');
+const modalOverlay = document.getElementById('modalOverlay');
+const productModal = document.getElementById('productModal');
+const authModal = document.getElementById('authModal');
 const searchInput = document.getElementById('searchInput');
-const searchBtn = document.getElementById('searchBtn');
-const currentLocationBtn = document.getElementById('currentLocationBtn');
-const cityName = document.getElementById('cityName');
-const temp = document.getElementById('temp');
-const description = document.getElementById('description');
-const feelsLike = document.getElementById('feelsLike');
-const humidity = document.getElementById('humidity');
-const windSpeed = document.getElementById('windSpeed');
-const pressure = document.getElementById('pressure');
-const visibility = document.getElementById('visibility');
-const date = document.getElementById('date');
-const weatherIcon = document.getElementById('weatherIcon');
-const forecastContainer = document.getElementById('forecastContainer');
-const alertBox = document.getElementById('alertBox');
+const searchSubmit = document.getElementById('searchSubmit');
+const searchToggle = document.getElementById('searchToggle');
+const searchBar = document.getElementById('searchBar');
+const authBtn = document.getElementById('authBtn');
+const authBtnClose = document.getElementById('authModalClose');
+const shopBtn = document.getElementById('shopBtn');
+const sortBy = document.getElementById('sortBy');
+const productsGrid = document.getElementById('productsGrid');
+const cartItems = document.getElementById('cartItems');
+const cartCount = document.getElementById('cartCount');
+const cartTotal = document.getElementById('cartTotal');
+const checkoutBtn = document.getElementById('checkoutBtn');
+const categoryCards = document.querySelectorAll('.category-card');
 
-const weatherIcons = {
-    'clear': 'fas fa-sun',
-    'cloudy': 'fas fa-cloud',
-    'rainy': 'fas fa-cloud-rain',
-    'snowy': 'fas fa-snowflake',
-    'stormy': 'fas fa-bolt',
-    'foggy': 'fas fa-smog'
-};
+// ===== STATE MANAGEMENT =====
+let cart = JSON.parse(localStorage.getItem('cart')) || [];
+let selectedProduct = null;
+let isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
+let currentFilter = 'all';
 
-const wmoCodesMap = {
-    0: { desc: 'Clear sky', icon: 'clear' },
-    1: { desc: 'Mainly clear', icon: 'clear' },
-    2: { desc: 'Partly cloudy', icon: 'cloudy' },
-    3: { desc: 'Overcast', icon: 'cloudy' },
-    45: { desc: 'Foggy', icon: 'foggy' },
-    61: { desc: 'Rain', icon: 'rainy' },
-    71: { desc: 'Snow', icon: 'snowy' },
-    95: { desc: 'Thunderstorm', icon: 'stormy' }
-};
-
+// ===== INITIALIZATION =====
 document.addEventListener('DOMContentLoaded', () => {
-    loadWeatherByCoordinates(40, 0);
-    searchBtn.addEventListener('click', handleSearch);
+    renderProducts(products);
+    updateCart();
+    setupEventListeners();
+    updateAuthButton();
+});
+
+// ===== EVENT LISTENERS =====
+function setupEventListeners() {
+    cartBtn.addEventListener('click', openCart);
+    closeCart.addEventListener('click', closeCartSidebar);
+    modalOverlay.addEventListener('click', closeAllModals);
+    document.getElementById('modalClose').addEventListener('click', closeProductModal);
+    authBtnClose.addEventListener('click', closeAuthModal);
+    authBtn.addEventListener('click', openAuthModal);
+    searchToggle.addEventListener('click', toggleSearch);
+    searchSubmit.addEventListener('click', handleSearch);
     searchInput.addEventListener('keypress', (e) => {
         if (e.key === 'Enter') handleSearch();
     });
-    currentLocationBtn.addEventListener('click', handleCurrentLocation);
-});
-
-async function handleSearch() {
-    const query = searchInput.value.trim();
-    if (!query) {
-        showAlert('Enter a city name', 'error');
-        return;
-    }
-
-    try {
-        const response = await fetch(`${GEOCODING_API}?name=${encodeURIComponent(query)}&count=1&language=en&format=json`);
-        const data = await response.json();
-
-        if (!data.results || data.results.length === 0) {
-            showAlert('City not found', 'error');
-            return;
-        }
-
-        const result = data.results[0];
-        loadWeatherByCoordinates(result.latitude, result.longitude, `${result.name}, ${result.country}`);
-        searchInput.value = '';
-    } catch (error) {
-        console.error('Search error:', error);
-        showAlert('Error searching city', 'error');
-    }
-}
-
-function handleCurrentLocation() {
-    if (!navigator.geolocation) {
-        showAlert('Geolocation not supported', 'error');
-        return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-        (position) => {
-            const { latitude, longitude } = position.coords;
-            loadWeatherByCoordinates(latitude, longitude);
-        },
-        (error) => {
-            showAlert('Unable to get location', 'error');
-        }
-    );
-}
-
-async function loadWeatherByCoordinates(lat, lon, customCityName = null) {
-    try {
-        let displayName = customCityName;
-        if (!displayName) {
-            try {
-                const geoResponse = await fetch(`${GEOCODING_API}?latitude=${lat}&longitude=${lon}&count=1&language=en&format=json`);
-                const geoData = await geoResponse.json();
-                if (geoData.results && geoData.results.length > 0) {
-                    const result = geoData.results[0];
-                    displayName = `${result.name}, ${result.country}`;
-                }
-            } catch (e) {
-                displayName = `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
-            }
-        }
-
-        const params = new URLSearchParams({
-            latitude: lat,
-            longitude: lon,
-            current: 'temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,pressure_msl,visibility',
-            daily: 'weather_code,temperature_2m_max,temperature_2m_min',
-            temperature_unit: 'celsius',
-            wind_speed_unit: 'kmh',
-            timezone: 'auto'
+    shopBtn.addEventListener('click', () => {
+        document.querySelector('#products').scrollIntoView({ behavior: 'smooth' });
+    });
+    sortBy.addEventListener('change', (e) => {
+        sortProducts(e.target.value);
+    });
+    categoryCards.forEach(card => {
+        card.addEventListener('click', () => {
+            filterByCategory(card.dataset.category);
         });
-
-        const response = await fetch(`${API_BASE}?${params}`);
-        const data = await response.json();
-
-        updateCurrentWeather(data, displayName);
-        updateForecast(data);
-        showAlert(`Weather for ${displayName} loaded`, 'success');
-    } catch (error) {
-        console.error('Weather fetch error:', error);
-        showAlert('Error loading weather', 'error');
-    }
+    });
+    document.getElementById('authFormElement').addEventListener('submit', handleAuth);
+    document.getElementById('decreaseQty').addEventListener('click', decreaseQuantity);
+    document.getElementById('increaseQty').addEventListener('click', increaseQuantity);
+    document.getElementById('addToCartModal').addEventListener('click', addToCart);
+    checkoutBtn.addEventListener('click', handleCheckout);
 }
 
-function updateCurrentWeather(data, displayName) {
-    const current = data.current;
-    const weatherCode = current.weather_code;
-    const weatherInfo = wmoCodesMap[weatherCode] || { desc: 'Unknown', icon: 'cloudy' };
-
-    cityName.textContent = displayName;
-    temp.textContent = Math.round(current.temperature_2m);
-    description.textContent = weatherInfo.desc;
-    feelsLike.textContent = `Feels like: ${Math.round(current.apparent_temperature)}°C`;
-    humidity.textContent = `${current.relative_humidity_2m}%`;
-    windSpeed.textContent = `${Math.round(current.wind_speed_10m)} km/h`;
-    pressure.textContent = `${Math.round(current.pressure_msl)} mb`;
-    visibility.textContent = `${Math.round(current.visibility / 1000)} km`;
-
-    weatherIcon.className = weatherIcons[weatherInfo.icon] || weatherIcons.cloudy;
-
-    const now = new Date();
-    date.textContent = now.toLocaleDateString('en-US', {
-        weekday: 'long',
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
+// ===== RENDER PRODUCTS =====
+function renderProducts(productsToRender) {
+    productsGrid.innerHTML = '';
+    productsToRender.forEach(product => {
+        const productCard = document.createElement('div');
+        productCard.className = 'product-card';
+        productCard.innerHTML = `
+            <div class="product-image">${product.image}</div>
+            <div class="product-info">
+                <div class="product-category">${product.category}</div>
+                <h3 class="product-title">${product.name}</h3>
+                <p class="product-description">${product.description}</p>
+                <div class="product-footer">
+                    <div>
+                        <div class="product-price">$${product.price.toFixed(2)}</div>
+                        <div class="product-rating">${product.rating}</div>
+                    </div>
+                    <button class="quick-add-btn" data-id="${product.id}">Add</button>
+                </div>
+            </div>
+        `;
+        productCard.addEventListener('click', () => openProductModal(product));
+        productsGrid.appendChild(productCard);
     });
 }
 
-function updateForecast(data) {
-    forecastContainer.innerHTML = '';
-    const daily = data.daily;
+// ===== MODAL FUNCTIONS =====
+function openProductModal(product) {
+    selectedProduct = product;
+    document.getElementById('modalTitle').textContent = product.name;
+    document.getElementById('modalCategory').textContent = product.category.toUpperCase();
+    document.getElementById('modalDescription').textContent = product.description;
+    document.getElementById('modalPrice').textContent = `$${product.price.toFixed(2)}`;
+    document.getElementById('modalStock').textContent = `${product.stock} available`;
+    document.getElementById('modalRating').textContent = product.rating;
+    document.getElementById('quantityInput').value = 1;
+    
+    modalOverlay.classList.remove('hidden');
+    productModal.classList.remove('hidden');
+}
 
-    for (let i = 1; i < Math.min(6, daily.time.length); i++) {
-        const forecastDate = new Date(daily.time[i]);
-        const weatherCode = daily.weather_code[i];
-        const weatherInfo = wmoCodesMap[weatherCode] || { desc: 'Unknown', icon: 'cloudy' };
-        const maxTemp = Math.round(daily.temperature_2m_max[i]);
-        const minTemp = Math.round(daily.temperature_2m_min[i]);
+function closeProductModal() {
+    modalOverlay.classList.add('hidden');
+    productModal.classList.add('hidden');
+    selectedProduct = null;
+}
 
-        const card = document.createElement('div');
-        card.className = 'forecast-card';
-        card.innerHTML = `
-            <div class="day">${forecastDate.toLocaleDateString('en-US', { weekday: 'short' })}</div>
-            <div class="icon">
-                <i class="${weatherIcons[weatherInfo.icon] || weatherIcons.cloudy}"></i>
-            </div>
-            <div class="temp">${maxTemp}°</div>
-            <div class="temp-range">${minTemp}° / ${maxTemp}°</div>
-            <div class="description">${weatherInfo.desc}</div>
-        `;
-        forecastContainer.appendChild(card);
+function openAuthModal() {
+    if (isLoggedIn) {
+        logout();
+    } else {
+        document.getElementById('authTitle').textContent = 'Login';
+        document.getElementById('authToggle').innerHTML = "Don't have an account? <a href='#signup' onclick='toggleAuthForm()'>Sign up</a>";
+        document.getElementById('signupFields').classList.add('hidden');
+        modalOverlay.classList.remove('hidden');
+        authModal.classList.remove('hidden');
     }
 }
 
-function showAlert(message, type) {
-    alertBox.textContent = message;
-    alertBox.className = `alert-box ${type}`;
+function closeAuthModal() {
+    modalOverlay.classList.add('hidden');
+    authModal.classList.add('hidden');
+}
+
+function closeAllModals() {
+    closeProductModal();
+    closeAuthModal();
+}
+
+// ===== CART FUNCTIONS =====
+function openCart() {
+    cartSidebar.classList.remove('hidden');
+    modalOverlay.classList.remove('hidden');
+}
+
+function closeCartSidebar() {
+    cartSidebar.classList.add('hidden');
+    modalOverlay.classList.add('hidden');
+}
+
+function addToCart() {
+    if (!selectedProduct) return;
+    
+    const quantity = parseInt(document.getElementById('quantityInput').value);
+    
+    const existingItem = cart.find(item => item.id === selectedProduct.id);
+    if (existingItem) {
+        existingItem.quantity += quantity;
+    } else {
+        cart.push({ ...selectedProduct, quantity });
+    }
+    
+    saveCart();
+    updateCart();
+    closeProductModal();
+    showNotification(`Added ${quantity}x ${selectedProduct.name} to cart!`);
+}
+
+function removeFromCart(productId) {
+    cart = cart.filter(item => item.id !== productId);
+    saveCart();
+    updateCart();
+}
+
+function updateCart() {
+    cartCount.textContent = cart.reduce((sum, item) => sum + item.quantity, 0);
+    
+    if (cart.length === 0) {
+        cartItems.innerHTML = '<p class="empty-cart">Your cart is empty</p>';
+    } else {
+        cartItems.innerHTML = cart.map(item => `
+            <div class="cart-item">
+                <div class="cart-item-image">${item.image}</div>
+                <div class="cart-item-details">
+                    <div class="cart-item-title">${item.name}</div>
+                    <div class="cart-item-price">$${(item.price * item.quantity).toFixed(2)}</div>
+                    <small>Qty: ${item.quantity}</small>
+                </div>
+                <button class="cart-item-remove" onclick="removeFromCart(${item.id})">Remove</button>
+            </div>
+        `).join('');
+    }
+    
+    const total = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+    cartTotal.textContent = `$${total.toFixed(2)}`;
+}
+
+function saveCart() {
+    localStorage.setItem('cart', JSON.stringify(cart));
+}
+
+// ===== QUANTITY CONTROL =====
+function decreaseQuantity() {
+    const input = document.getElementById('quantityInput');
+    if (input.value > 1) {
+        input.value = parseInt(input.value) - 1;
+    }
+}
+
+function increaseQuantity() {
+    const input = document.getElementById('quantityInput');
+    input.value = parseInt(input.value) + 1;
+}
+
+// ===== AUTHENTICATION =====
+function handleAuth(e) {
+    e.preventDefault();
+    const email = document.getElementById('emailInput').value;
+    const password = document.getElementById('passwordInput').value;
+    
+    if (!email || !password) {
+        showNotification('Please fill all fields', 'error');
+        return;
+    }
+    
+    isLoggedIn = true;
+    localStorage.setItem('isLoggedIn', 'true');
+    localStorage.setItem('userEmail', email);
+    updateAuthButton();
+    closeAuthModal();
+    showNotification('Logged in successfully!');
+}
+
+function logout() {
+    isLoggedIn = false;
+    localStorage.removeItem('isLoggedIn');
+    localStorage.removeItem('userEmail');
+    updateAuthButton();
+    showNotification('Logged out successfully!');
+}
+
+function updateAuthButton() {
+    authBtn.textContent = isLoggedIn ? 'Logout' : 'Login';
+}
+
+function toggleAuthForm() {
+    const signupFields = document.getElementById('signupFields');
+    const authTitle = document.getElementById('authTitle');
+    const toggle = document.getElementById('authToggle');
+    
+    if (authTitle.textContent === 'Login') {
+        authTitle.textContent = 'Sign Up';
+        signupFields.classList.remove('hidden');
+        toggle.innerHTML = "Already have an account? <a href='#login' onclick='toggleAuthForm()'>Login</a>";
+    } else {
+        authTitle.textContent = 'Login';
+        signupFields.classList.add('hidden');
+        toggle.innerHTML = "Don't have an account? <a href='#signup' onclick='toggleAuthForm()'>Sign up</a>";
+    }
+}
+
+// ===== SEARCH & FILTER =====
+function toggleSearch() {
+    searchBar.classList.toggle('hidden');
+    if (!searchBar.classList.contains('hidden')) {
+        searchInput.focus();
+    }
+}
+
+function handleSearch() {
+    const query = searchInput.value.toLowerCase();
+    if (!query) {
+        renderProducts(products);
+        return;
+    }
+    
+    const filtered = products.filter(p => 
+        p.name.toLowerCase().includes(query) ||
+        p.description.toLowerCase().includes(query) ||
+        p.category.toLowerCase().includes(query)
+    );
+    
+    renderProducts(filtered);
+    searchBar.classList.add('hidden');
+    searchInput.value = '';
+}
+
+function filterByCategory(category) {
+    currentFilter = category;
+    const filtered = category === 'all' 
+        ? products 
+        : products.filter(p => p.category === category);
+    renderProducts(filtered);
+    document.querySelector('#products').scrollIntoView({ behavior: 'smooth' });
+}
+
+// ===== SORTING =====
+function sortProducts(sortType) {
+    let sorted = [...(currentFilter === 'all' ? products : products.filter(p => p.category === currentFilter))];
+    
+    switch(sortType) {
+        case 'price-low':
+            sorted.sort((a, b) => a.price - b.price);
+            break;
+        case 'price-high':
+            sorted.sort((a, b) => b.price - a.price);
+            break;
+        case 'newest':
+            sorted.reverse();
+            break;
+        default:
+            break;
+    }
+    
+    renderProducts(sorted);
+}
+
+// ===== CHECKOUT =====
+function handleCheckout() {
+    if (!isLoggedIn) {
+        showNotification('Please login to checkout', 'error');
+        openAuthModal();
+        return;
+    }
+    
+    if (cart.length === 0) {
+        showNotification('Your cart is empty', 'error');
+        return;
+    }
+    
+    const total = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+    
+    // Simulate payment processing
+    showNotification('Processing payment...');
     
     setTimeout(() => {
-        alertBox.classList.add('hidden');
-    }, 4000);
+        showNotification(`Order placed successfully! Total: $${total.toFixed(2)}`);
+        cart = [];
+        saveCart();
+        updateCart();
+        closeCartSidebar();
+    }, 1500);
 }
+
+// ===== NOTIFICATIONS =====
+function showNotification(message, type = 'success') {
+    const notification = document.createElement('div');
+    notification.className = `notification notification-${type}`;
+    notification.innerHTML = `
+        <i class="fas fa-${type === 'error' ? 'exclamation-circle' : 'check-circle'}"></i>
+        <span>${message}</span>
+    `;
+    
+    const style = document.createElement('style');
+    style.textContent = `
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: white;
+            padding: 1rem 1.5rem;
+            border-radius: 5px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.2);
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            z-index: 999;
+            animation: slideInRight 0.3s ease-out;
+        }
+        
+        .notification-success {
+            border-left: 4px solid #10b981;
+            color: #10b981;
+        }
+        
+        .notification-error {
+            border-left: 4px solid #ef4444;
+            color: #ef4444;
+        }
+        
+        @keyframes slideInRight {
+            from {
+                transform: translateX(400px);
+            }
+            to {
+                transform: translateX(0);
+            }
+        }
+    `;
+    
+    if (!document.querySelector('style[data-notification]')) {
+        style.setAttribute('data-notification', 'true');
+        document.head.appendChild(style);
+    }
+    
+    document.body.appendChild(notification);
+    
+    setTimeout(() => {
+        notification.style.animation = 'slideInRight 0.3s ease-out reverse';
+        setTimeout(() => notification.remove(), 300);
+    }, 3000);
+}
+
+// ===== CONTACT FORM =====
+document.querySelector('.contact-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    showNotification('Thank you! Your message has been sent.');
+    e.target.reset();
+});
